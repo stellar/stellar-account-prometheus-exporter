@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 # vim: tabstop=4 expandtab shiftwidth=4
 
 import argparse
@@ -16,14 +16,9 @@ from prometheus_client.core import Gauge
 from prometheus_client.exposition import CONTENT_TYPE_LATEST, generate_latest
 
 
-try:
-    from http.server import BaseHTTPRequestHandler, HTTPServer
-    from SocketServer import ThreadingMixIn
-except ImportError:
-    # Python 3
-    unicode = str
-    from http.server import BaseHTTPRequestHandler, HTTPServer
-    from socketserver import ThreadingMixIn
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from socketserver import ThreadingMixIn
+
 # Initialize logger
 logging.basicConfig(level=logging.ERROR)
 logger = logging.getLogger("stellar-account-exporter")

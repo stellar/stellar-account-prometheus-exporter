@@ -5,7 +5,7 @@ with open("README.md", "r") as fh:
 
 setuptools.setup(
     name="stellar-account-prometheus-exporter",
-    version="0.0.8",
+    version="0.0.9",
     author="Stellar Development Foundation",
     author_email="ops@stellar.org",
     description="Export stellar account balance in prometheus format",
@@ -21,11 +21,12 @@ setuptools.setup(
         ],
     },
     packages=setuptools.find_packages(),
+    python_requires=">=3",
     install_requires=["prometheus_client", "requests", "pyyaml"],
     classifiers=[
         "Development Status :: 3 - Alpha",
-        "Programming Language :: Python :: 2",
         "Programming Language :: Python :: 3",
+        "Programming Language :: Python :: 3 :: Only",
         "Intended Audience :: Information Technology",
         "Topic :: System :: Monitoring",
         "License :: OSI Approved :: Apache Software License",
