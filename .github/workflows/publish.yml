@@ -73,6 +73,20 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Wait for package on PyPI
+        # A new release can take some minutes to show on PyPI.
+        run: |
+          for i in $(seq 1 10); do
+            if pip download --quiet --no-deps --no-cache-dir --dest "$RUNNER_TEMP/pypi-check" \
+                "stellar-account-prometheus-exporter==$VERSION"; then
+              exit 0
+            fi
+            echo "Version $VERSION not on PyPI yet (attempt $i), waiting 30s"
+            sleep 30
+          done
+          echo "::error::Version $VERSION not on PyPI after 10 attempts"
+          exit 1
+
       - name: Build and push image
         run: |
           docker build --pull --build-arg VERSION="$VERSION" \
