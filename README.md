@@ -79,7 +79,9 @@ python3 -m twine upload dist/*
 ```
 
 # Docker and K8s version
-This app is now dockerized. The new Dockerfile has been validated and can be used like this:
+Docker images are published to Docker Hub as `stellar/stellar-account-prometheus-exporter`.
+
+The image installs the exporter from PyPI. To build it, give the PyPI version:
 ```
-docker build --pull --no-cache -t <your tag>
+docker build --pull --build-arg VERSION=0.0.10 -t <your tag> .
 ```
