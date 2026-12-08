@@ -1,4 +1,4 @@
-name: Publish to PyPI and Docker Hub
+name: Publish to PyPI, Docker Hub and ECR
 
 on:
   push:
@@ -60,8 +60,12 @@ jobs:
   docker:
     needs: [build, publish]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Needed for ECR login through OIDC
     env:
       IMAGE: stellar/stellar-account-prometheus-exporter
+      ECR_REPO: stellar-account-prometheus-exporter
       VERSION: ${{ needs.build.outputs.version }}
     steps:
       - uses: actions/checkout@v7
@@ -72,6 +76,14 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: ECR login
+        id: ecr
+        uses: stellar/actions/sdf-ecr-login@main
+
+      - name: Determine short SHA
+        id: vars
+        run: echo "label=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Wait for package on PyPI
         # A new release can take some minutes to show on PyPI.
@@ -88,7 +100,19 @@ jobs:
           exit 1
 
       - name: Build and push image
+        env:
+          LABEL: ${{ steps.vars.outputs.label }}
         run: |
           docker build --pull --build-arg VERSION="$VERSION" \
-            -t "$IMAGE:$VERSION" -t "$IMAGE:latest" .
+            -t "$IMAGE:$VERSION" -t "$IMAGE:$LABEL" -t "$IMAGE:latest" .
           docker push --all-tags "$IMAGE"
+
+      - name: Push image to ECR (prd)
+        env:
+          ECR_REGISTRY: ${{ steps.ecr.outputs.ecr-registry }}
+          LABEL: ${{ steps.vars.outputs.label }}
+        run: |
+          set -eu
+          ECR_IMAGE="${ECR_REGISTRY}/prd/${ECR_REPO}:${LABEL}"
+          docker tag "$IMAGE:$VERSION" "$ECR_IMAGE"
+          ecr-push "$ECR_IMAGE"
