@@ -8,7 +8,6 @@ import yaml
 import threading
 import time
 from os import environ
-from urllib.parse import urlsplit
 import errno
 
 # Prometheus client library
@@ -29,35 +28,12 @@ parser.add_argument('--port', type=int,
                     help='HTTP bind port. Defaults to PORT environment variable '
                          'or if not set to 9618',
                     default=int(environ.get('PORT', '9618')))
-parser.add_argument('--bind', type=str,
-                    help='HTTP bind address. Defaults to BIND_ADDRESS environment variable '
-                         'or if not set to all interfaces',
-                    default=environ.get('BIND_ADDRESS', ''))
 parser.add_argument('--config', nargs='?',
                     help='Configuration file path',
                     default='/etc/prometheus/stellar-account-exporter.yaml',
                     type=argparse.FileType('r'))
 args = parser.parse_args()
 config = yaml.safe_load(args.config.read())
-
-# Connect and read timeout for each Horizon request. If horizon_url resolves
-# to several IPs, the connect timeout applies to each IP tried.
-HORIZON_TIMEOUT = float(config.get("horizon_timeout", 10))
-# Seconds to reuse the last result, so scrapes cannot fan out to Horizon
-CACHE_SECONDS = float(config.get("cache_seconds", 10))
-
-
-def redact_url(url):
-    """Return only the scheme and host of a URL.
-
-    Horizon provider URLs can carry an API key in the path, query or
-    user:password part, so never log or return them in full.
-    """
-    try:
-        parts = urlsplit(url)
-        return "{}://{}".format(parts.scheme, parts.hostname or "")
-    except ValueError:
-        return "<invalid url>"
 
 
 class _ThreadingSimpleServer(ThreadingMixIn, HTTPServer):
@@ -66,45 +42,17 @@ class _ThreadingSimpleServer(ThreadingMixIn, HTTPServer):
     daemon_threads = True
 
 
-class _Cache:
-    lock = threading.Lock()
-    expires = 0.0
-    result = None
-
-
 class StellarCoreHandler(BaseHTTPRequestHandler):
-    # Drop clients that open a connection and never finish the request
-    timeout = 10
-
     def log_message(self, format, *args):
         return
 
-    def respond(self, code, body):
+    def error(self, code, msg):
         self.send_response(code)
         self.send_header('Content-Type', CONTENT_TYPE_LATEST)
         self.end_headers()
-        try:
-            self.wfile.write(body)
-        except IOError as e:
-            if e.errno == errno.EPIPE:
-                pass
+        self.wfile.write('{}\n'.format(msg).encode('utf-8'))
 
     def do_GET(self):
-        # One collection at a time, reused for CACHE_SECONDS, so the number
-        # of Horizon requests does not grow with the number of scrapes.
-        with _Cache.lock:
-            if _Cache.result is None or time.monotonic() >= _Cache.expires:
-                _Cache.result = self.collect()
-                _Cache.expires = time.monotonic() + CACHE_SECONDS
-            code, body = _Cache.result
-        self.respond(code, body)
-
-    def collect(self):
-        """Query Horizon for every configured account.
-
-        Returns (http status, response body). Error bodies never include
-        horizon_url, which can hold a provider API key.
-        """
         self.registry = CollectorRegistry()
 
         account_label_names = ["network", "account_id", "account_name"]
@@ -127,30 +75,24 @@ class StellarCoreHandler(BaseHTTPRequestHandler):
                                     balance_label_names, registry=self.registry)
 
         for network in config["networks"]:
-            missing = [k for k in ("name", "horizon_url", "accounts") if k not in network]
-            if missing:
-                return 500, 'Error - invalid network configuration: missing {}\n'.format(
-                    ", ".join(missing)).encode('utf-8')
-            headers = network.get("headers") or {}
+            if "accounts" not in network or "name" not in network or "horizon_url" not in network:
+                self.error(500, 'Error - invalid network configuration: {}'.format(network))
+                return
             for account in network["accounts"]:
-                missing = [k for k in ("account_id", "account_name") if k not in account]
-                if missing:
-                    return 500, 'Error - invalid account configuration in network {}: missing {}\n'.format(
-                        network["name"], ", ".join(missing)).encode('utf-8')
                 account_labels = [network["name"], account["account_id"], account["account_name"]]
 
+                if "account_id" not in account or "account_name" not in account:
+                    self.error(500, 'Error - invalid account configuration: {}'.format(account))
+                    return
                 url = network["horizon_url"] + "/accounts/" + account["account_id"]
                 try:
-                    r = requests.get(url, headers=headers, timeout=HORIZON_TIMEOUT)
-                except requests.RequestException as e:
-                    logger.error("Error retrieving data for account {} from {}: {}".format(
-                        account["account_id"], redact_url(url), type(e).__name__))
-                    return 504, 'Error retrieving data for account {}\n'.format(
-                        account["account_id"]).encode('utf-8')
+                    r = requests.get(url, headers=network.get("headers") or {})
+                except requests.ConnectionError:
+                    self.error(504, 'Error retrieving data from {}'.format(url))
+                    return
                 if not r.ok:
                     m_account_exists.labels(*account_labels).set(0)
-                    logger.error("Error retrieving data for account {} from {}: HTTP {}".format(
-                        account["account_id"], redact_url(url), r.status_code))
+                    logger.error("Error retrieving data from {}".format(url))
                     continue
                 if "balances" not in r.json() or "subentry_count" not in r.json():
                     m_account_exists.labels(*account_labels).set(0)
@@ -175,11 +117,18 @@ class StellarCoreHandler(BaseHTTPRequestHandler):
                         minimum_required_balance += 0.5 * (2 + r.json()["subentry_count"] + r.json().get("num_sponsoring", 0) - r.json().get("num_sponsored", 0))
                     m_available_balance.labels(*labels).set(float(balance["balance"]) - minimum_required_balance)
 
-        return 200, generate_latest(self.registry)
-
+        output = generate_latest(self.registry)
+        self.send_response(200)
+        self.send_header('Content-Type', CONTENT_TYPE_LATEST)
+        self.end_headers()
+        try:
+            self.wfile.write(output)
+        except IOError as e:
+            if e.errno == errno.EPIPE:
+                pass
 
 def main():
-    httpd = _ThreadingSimpleServer((args.bind, args.port), StellarCoreHandler)
+    httpd = _ThreadingSimpleServer(("", args.port), StellarCoreHandler)
     t = threading.Thread(target=httpd.serve_forever)
     t.daemon = True
     t.start()

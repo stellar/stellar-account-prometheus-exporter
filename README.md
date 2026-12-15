@@ -22,31 +22,21 @@ networks:
   accounts:
   - account_id: QWE789DEF
     account_name: Testnet test account
-```
-
-Optional settings:
-```
-cache_seconds: 10        # reuse the last result for this long (default 10), so
-                         # scrapes cannot multiply requests to Horizon
-horizon_timeout: 10      # connect and read timeout for each Horizon request
-                         # (default 10)
-networks:
-- name: pubnet
-  horizon_url: https://horizon.example.com
-  headers:               # extra HTTP headers sent to Horizon, e.g. a provider API key
-    x-token: YOUR_API_KEY
+- name: provider
+  horizon_url: https://horizon.provider.example.com
+  headers:                                  # Optional HTTP headers sent with
+    x-api-key: YOUR_KEY                     # every Horizon request
   accounts:
-  - account_id: ABC123XYZ
-    account_name: Account one
+  - account_id: ZXC321QWE
+    account_name: Account three
 ```
 
-If your Horizon provider needs an API key, prefer `headers` over putting the
-key in `horizon_url`. The exporter never returns or logs the full
-`horizon_url`, but it is still safer to keep secrets out of URLs.
+If your Horizon provider accepts the API key in a header, set it in
+`headers` rather than in `horizon_url`. Error responses and logs include
+the full `horizon_url`.
 
-By default the exporter listens on port 9618 on all interfaces. This can be
-changed using the --port and --bind switches or the "PORT" and "BIND_ADDRESS"
-environment variables. Only Prometheus needs to reach this port.
+By default the exporter listens on port 9618. This can be changes using
+--port switch or "PORT" environment variable.
 
 # Exported data
 
