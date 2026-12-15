@@ -37,6 +37,8 @@ parser.add_argument('--config', nargs='?',
                     default='/etc/prometheus/stellar-account-exporter.yaml',
                     type=argparse.FileType('r'))
 args = parser.parse_args()
+# a key read from a secret file often ends with a newline
+args.api_key = args.api_key.strip()
 config = yaml.safe_load(args.config.read())
 
 
@@ -94,7 +96,7 @@ class StellarCoreHandler(BaseHTTPRequestHandler):
                            for k, v in (network.get("headers") or {}).items()}
                 try:
                     r = requests.get(url.replace("{api_key}", args.api_key), headers=headers)
-                except requests.ConnectionError:
+                except requests.RequestException:
                     self.error(504, 'Error retrieving data from {}'.format(url))
                     return
                 if not r.ok:
