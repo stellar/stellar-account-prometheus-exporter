@@ -102,5 +102,5 @@ Docker images are published to Docker Hub as `stellar/stellar-account-prometheus
 
 The image installs the exporter from PyPI. To build it, give the PyPI version:
 ```
-docker build --pull --build-arg VERSION=0.0.10 -t <your tag> .
+docker build --pull --build-arg VERSION=0.0.11 -t <your tag> .
 ```
