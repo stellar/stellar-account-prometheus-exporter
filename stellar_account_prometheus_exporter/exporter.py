@@ -28,6 +28,10 @@ parser.add_argument('--port', type=int,
                     help='HTTP bind port. Defaults to PORT environment variable '
                          'or if not set to 9618',
                     default=int(environ.get('PORT', '9618')))
+parser.add_argument('--api-key',
+                    help='Horizon provider API key. Replaces {api_key} in horizon_url '
+                         'and headers. Defaults to HORIZON_API_KEY environment variable',
+                    default=environ.get('HORIZON_API_KEY', ''))
 parser.add_argument('--config', nargs='?',
                     help='Configuration file path',
                     default='/etc/prometheus/stellar-account-exporter.yaml',
@@ -84,9 +88,12 @@ class StellarCoreHandler(BaseHTTPRequestHandler):
                 if "account_id" not in account or "account_name" not in account:
                     self.error(500, 'Error - invalid account configuration: {}'.format(account))
                     return
+                # url keeps the {api_key} placeholder, so error messages never show the key
                 url = network["horizon_url"] + "/accounts/" + account["account_id"]
+                headers = {k: str(v).replace("{api_key}", args.api_key)
+                           for k, v in (network.get("headers") or {}).items()}
                 try:
-                    r = requests.get(url, headers=network.get("headers") or {})
+                    r = requests.get(url.replace("{api_key}", args.api_key), headers=headers)
                 except requests.ConnectionError:
                     self.error(504, 'Error retrieving data from {}'.format(url))
                     return

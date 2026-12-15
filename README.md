@@ -22,18 +22,26 @@ networks:
   accounts:
   - account_id: QWE789DEF
     account_name: Testnet test account
-- name: provider
-  horizon_url: https://horizon.provider.example.com
-  headers:                                  # Optional HTTP headers sent with
-    x-api-key: YOUR_KEY                     # every Horizon request
+- name: provider-key-in-url
+  horizon_url: https://horizon.provider.example.com/v1/{api_key}
   accounts:
   - account_id: ZXC321QWE
     account_name: Account three
+- name: provider-key-in-header
+  horizon_url: https://horizon.other-provider.example.com
+  headers:                                  # Optional HTTP headers sent with
+    x-api-key: "{api_key}"                  # every Horizon request
+  accounts:
+  - account_id: RTY654UIO
+    account_name: Account four
 ```
 
-If your Horizon provider accepts the API key in a header, set it in
-`headers` rather than in `horizon_url`. Error responses and logs include
-the full `horizon_url`.
+If your Horizon provider needs an API key, pass it in the `HORIZON_API_KEY`
+environment variable (or `--api-key`, which other local users can see in
+the process list) and write `{api_key}` where it goes in `horizon_url` or in
+`headers`. The exporter fills in the key only when it sends the request.
+Error responses and logs show `horizon_url` with the placeholder, so do not
+write the key itself in the config file.
 
 By default the exporter listens on port 9618. This can be changes using
 --port switch or "PORT" environment variable.
