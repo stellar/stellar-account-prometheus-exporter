@@ -28,7 +28,8 @@ Optional settings:
 ```
 cache_seconds: 10        # reuse the last result for this long (default 10), so
                          # scrapes cannot multiply requests to Horizon
-horizon_timeout: 10      # seconds to wait for Horizon per account (default 10)
+horizon_timeout: 10      # connect and read timeout for each Horizon request
+                         # (default 10)
 networks:
 - name: pubnet
   horizon_url: https://horizon.example.com

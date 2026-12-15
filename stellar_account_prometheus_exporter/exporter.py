@@ -40,7 +40,8 @@ parser.add_argument('--config', nargs='?',
 args = parser.parse_args()
 config = yaml.safe_load(args.config.read())
 
-# Seconds to wait for Horizon before giving up on an account
+# Connect and read timeout for each Horizon request. If horizon_url resolves
+# to several IPs, the connect timeout applies to each IP tried.
 HORIZON_TIMEOUT = float(config.get("horizon_timeout", 10))
 # Seconds to reuse the last result, so scrapes cannot fan out to Horizon
 CACHE_SECONDS = float(config.get("cache_seconds", 10))
