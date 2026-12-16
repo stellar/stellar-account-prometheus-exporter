@@ -37,8 +37,7 @@ networks:
 ```
 
 If your Horizon provider needs an API key, pass it in the `HORIZON_API_KEY`
-environment variable (or `--api-key`, which other local users can see in
-the process list) and write `{api_key}` where it goes in `horizon_url` or in
+environment variable and write `{api_key}` where it goes in `horizon_url` or in
 `headers`. The exporter fills in the key only when it sends the request.
 Error responses and logs show `horizon_url` with the placeholder, so do not
 write the key itself in the config file.

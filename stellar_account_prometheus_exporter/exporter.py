@@ -28,17 +28,15 @@ parser.add_argument('--port', type=int,
                     help='HTTP bind port. Defaults to PORT environment variable '
                          'or if not set to 9618',
                     default=int(environ.get('PORT', '9618')))
-parser.add_argument('--api-key',
-                    help='Horizon provider API key. Replaces {api_key} in horizon_url '
-                         'and headers. Defaults to HORIZON_API_KEY environment variable',
-                    default=environ.get('HORIZON_API_KEY', ''))
 parser.add_argument('--config', nargs='?',
                     help='Configuration file path',
                     default='/etc/prometheus/stellar-account-exporter.yaml',
                     type=argparse.FileType('r'))
 args = parser.parse_args()
-# a key read from a secret file often ends with a newline
-args.api_key = args.api_key.strip()
+# Horizon provider API key, filled in for {api_key} in horizon_url and headers.
+# Only an env var: a command-line flag would show the key in the process list.
+# A key read from a secret file often ends with a newline.
+api_key = environ.get('HORIZON_API_KEY', '').strip()
 config = yaml.safe_load(args.config.read())
 
 
@@ -92,10 +90,10 @@ class StellarCoreHandler(BaseHTTPRequestHandler):
                     return
                 # url keeps the {api_key} placeholder, so error messages never show the key
                 url = network["horizon_url"] + "/accounts/" + account["account_id"]
-                headers = {k: str(v).replace("{api_key}", args.api_key)
+                headers = {k: str(v).replace("{api_key}", api_key)
                            for k, v in (network.get("headers") or {}).items()}
                 try:
-                    r = requests.get(url.replace("{api_key}", args.api_key), headers=headers)
+                    r = requests.get(url.replace("{api_key}", api_key), headers=headers)
                 except requests.RequestException:
                     self.error(504, 'Error retrieving data from {}'.format(url))
                     return
