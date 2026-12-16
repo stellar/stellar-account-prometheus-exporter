@@ -34,7 +34,6 @@ parser.add_argument('--config', nargs='?',
                     type=argparse.FileType('r'))
 args = parser.parse_args()
 # Horizon provider API key, filled in for {api_key} in horizon_url and headers.
-# Only an env var: a command-line flag would show the key in the process list.
 # A key read from a secret file often ends with a newline.
 api_key = environ.get('HORIZON_API_KEY', '').strip()
 config = yaml.safe_load(args.config.read())
