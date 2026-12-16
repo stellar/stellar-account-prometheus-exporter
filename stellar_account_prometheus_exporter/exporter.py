@@ -79,7 +79,7 @@ class StellarCoreHandler(BaseHTTPRequestHandler):
 
         for network in config["networks"]:
             if "accounts" not in network or "name" not in network or "horizon_url" not in network:
-                self.error(500, 'Error - invalid network configuration: {}'.format(network))
+                self.error(500, 'Error - invalid network configuration: each network needs name, horizon_url and accounts')
                 return
             for account in network["accounts"]:
                 account_labels = [network["name"], account["account_id"], account["account_name"]]
@@ -87,18 +87,18 @@ class StellarCoreHandler(BaseHTTPRequestHandler):
                 if "account_id" not in account or "account_name" not in account:
                     self.error(500, 'Error - invalid account configuration: {}'.format(account))
                     return
-                # url keeps the {api_key} placeholder, so error messages never show the key
                 url = network["horizon_url"] + "/accounts/" + account["account_id"]
                 headers = {k: str(v).replace("{api_key}", api_key)
                            for k, v in (network.get("headers") or {}).items()}
                 try:
                     r = requests.get(url.replace("{api_key}", api_key), headers=headers)
                 except requests.RequestException:
-                    self.error(504, 'Error retrieving data from {}'.format(url))
+                    self.error(504, 'Error connecting to Horizon for network {}, check horizon_url and headers in the config'.format(network["name"]))
                     return
                 if not r.ok:
                     m_account_exists.labels(*account_labels).set(0)
-                    logger.error("Error retrieving data from {}".format(url))
+                    logger.error("Error retrieving account {} on network {} from Horizon: HTTP {}".format(
+                        account["account_id"], network["name"], r.status_code))
                     continue
                 if "balances" not in r.json() or "subentry_count" not in r.json():
                     m_account_exists.labels(*account_labels).set(0)

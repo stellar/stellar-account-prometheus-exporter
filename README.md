@@ -38,9 +38,8 @@ networks:
 
 If your Horizon provider needs an API key, pass it in the `HORIZON_API_KEY`
 environment variable and write `{api_key}` where it goes in `horizon_url` or in
-`headers`. The exporter fills in the key only when it sends the request.
-Error responses and logs show `horizon_url` with the placeholder, so do not
-write the key itself in the config file.
+`headers`. The exporter fills in the key only when it sends the request, and
+its error responses and logs do not include the URL or headers.
 
 By default the exporter listens on port 9618. This can be changes using
 --port switch or "PORT" environment variable.
